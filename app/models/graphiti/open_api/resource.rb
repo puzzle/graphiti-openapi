@@ -1,5 +1,6 @@
 require "graphiti/open_api"
 require "active_model"
+require "active_support/core_ext/string/inflections"
 require_relative "struct"
 require_relative "attribute"
 require_relative "extra_attribute"
