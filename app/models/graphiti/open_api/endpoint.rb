@@ -46,6 +46,7 @@ module Graphiti::OpenApi
       [].tap do |parameters|
         parameters << {'$ref': "#/components/parameters/#{resource.type}_id"} if action.resource?
         parameters << {'$ref': "#/components/parameters/#{type}_include"} if resource.relationships? && action.read?
+        parameters << {'$ref': "#/components/parameters/#{type}_where_exists"} if resource.where_exists.any? && action.read? && action.collection?
         parameters << {'$ref': "#/components/parameters/#{type}_sort"} if action.read?
         parameters << {'$ref': "#/components/parameters/#{type}_fields"} if action.read?
         parameters << {'$ref': "#/components/parameters/#{type}_extra_fields"} if resource.extra_attributes.any? && action.read?

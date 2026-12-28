@@ -18,5 +18,29 @@ RSpec.describe Graphiti::OpenApi::Generator do
 
       it { is_expected.to match /\Aopenapi:/ }
     end
+
+    context "with relationships supporting where_exists" do
+      let(:format) { :json }
+      let(:graphiti_schema) do
+        schema = super()
+        schema[:resources].first[:relationships] = {
+          owner: {type: "belongs_to", description: nil, resource: "EntityResource"},
+        }
+        schema
+      end
+
+      let(:reference) { {'$ref': "#/components/parameters/entities_where_exists"} }
+
+      before do
+        stub_const("EntityResource", Class.new do
+          def self.where_exists_supported?(_relationship) = true
+        end)
+      end
+
+      it "offers where_exists on the index action only" do
+        expect(output.dig(:paths, "/api/entities", :get, :parameters)).to include(reference)
+        expect(output.dig(:paths, "/api/entities/{id}", :get, :parameters)).not_to include(reference)
+      end
+    end
   end
 end

@@ -141,6 +141,28 @@ module Graphiti::OpenApi
       query_parameter(:include, desc: "[Include related resources](https://jsonapi.org/format/#fetching-includes)", schema: {'$ref': "#/components/schemas/#{type}_related"}, explode: false)
     end
 
+    # The relationships allowed in ?where_exists=, an extension the graphiti schema cannot express.
+    # Only applications whose resource classes answer `where_exists_supported?` offer the parameter.
+    def where_exists
+      resource_class = name.safe_constantize
+      return [] unless resource_class.respond_to?(:where_exists_supported?)
+
+      relationships.keys.select { |relationship| resource_class.where_exists_supported?(relationship) }.map(&:to_s)
+    end
+
+    def query_where_exists_parameter
+      return unless where_exists.any?
+
+      example = where_exists.first
+      query_parameter(:where_exists,
+                      desc: "Return only those #{plural_human.downcase} which e.g. have some `#{example}` matching the filters: " \
+                            "`where_exists=#{example}&filter[#{example}.foo]=bar`. " \
+                            "Without the `where_exists` parameter, #{plural_human.downcase} without any matching `#{example}` " \
+                            "would be returned in `data`, just with an empty `#{example}` relationship.",
+                      schema: {type: :array, items: {type: :string, enum: where_exists}, uniqueItems: true},
+                      explode: false)
+    end
+
     def query_sort_parameter(relationships: false)
       return unless sorts.any?
       orderings = sorts.keys.map { |id| %W[#{id} -#{id}] }.flatten
@@ -166,6 +188,7 @@ module Graphiti::OpenApi
       {
         "#{type}_id": path_parameter(:id, schema: {type: :string}, desc: "ID of the resource"),
         "#{type}_include": query_include_parameter,
+        "#{type}_where_exists": query_where_exists_parameter,
         "#{type}_fields": query_fields_parameter,
         "#{type}_extra_fields": query_extra_fields_parameter,
         "#{type}_sort": query_sort_parameter,
@@ -365,7 +388,7 @@ module Graphiti::OpenApi
       end
     end
 
-    memoize :model_name, :attributes, :query_parameters, :to_schema, :to_responses, :to_links
+    memoize :model_name, :attributes, :where_exists, :query_parameters, :to_schema, :to_responses, :to_links
 
     private
 

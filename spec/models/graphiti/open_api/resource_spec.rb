@@ -25,4 +25,36 @@ RSpec.describe Graphiti::OpenApi::Resource do
       end
     end
   end
+
+  context "#to_parameters" do
+    subject(:parameters) { instance.to_parameters }
+
+    it "has no where_exists parameter" do
+      expect(parameters).not_to be_key(:entities_where_exists)
+    end
+
+    context "with relationships supporting where_exists" do
+      let(:graphiti_schema) do
+        schema = super()
+        schema[:resources].first[:relationships] = {
+          owner: {type: "belongs_to", description: nil, resource: "EntityResource"},
+          tags: {type: "has_many", description: nil, resource: "EntityResource"},
+          parent: {type: "belongs_to", description: nil, resource: "EntityResource"},
+        }
+        schema
+      end
+
+      before do
+        stub_const("EntityResource", Class.new do
+          def self.where_exists_supported?(relationship) = relationship != :parent
+        end)
+      end
+
+      it "lists them in the where_exists parameter" do
+        parameter = parameters[:entities_where_exists]
+        expect(parameter).to include(name: :where_exists, in: :query)
+        expect(parameter.dig(:schema, :items, :enum)).to eq(%w[owner tags])
+      end
+    end
+  end
 end
